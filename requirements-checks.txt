@@ -1,0 +1,6 @@
+pytest
+numpy>=2.0
+h5py
+torch
+torchvision
+discopat
