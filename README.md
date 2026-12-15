@@ -48,6 +48,20 @@ This metric is designed to better reflect the physical ambiguity of blob boundar
 
 ## Getting started
 
+Install the data preparation dependencies and download the checksum-verified
+public development data:
+
+```bash
+python -m pip install -r tools/requirements-data.txt
+python tools/setup_data.py
+```
+
+The public download supports training and prediction on development frames. It
+does not include scoring labels or the private test split. The full Docker CI
+check requires organizer access to the private dataset and the `OSF_DATA_TOKEN`
+repository secret. A missing secret is reported explicitly; public development
+data cannot replace the full integration dataset.
+
 To test the ingestion program, run:
 
 ```bash

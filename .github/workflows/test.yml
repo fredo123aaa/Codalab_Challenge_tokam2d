@@ -3,6 +3,9 @@
 # Also use cache for the data and the docker image.
 name: Test Docker Image
 
+permissions:
+    contents: read
+
 on:
     push:
         branches: [ main ]
@@ -44,6 +47,8 @@ jobs:
 
             - name: Checkout repository
               uses: actions/checkout@v3
+              with:
+                  persist-credentials: false
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v3
@@ -61,13 +66,22 @@ jobs:
                 # 'cache-to' saves the new layers after the build finishes
                 cache-to: type=gha,mode=max,scope=${{ env.DOCKER_IMAGE_NAME }}-${{ hashFiles('**/Dockerfile') }}-${{ hashFiles('**/requirements.txt') }}
 
-            - uses: actions/setup-python@main
+            - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
               with:
                 python-version: '3.12'
-                pip-install: -r requirements.txt
-                cache: 'pip' # caching pip dependencies
+                cache: 'pip'
+                cache-dependency-path: tools/requirements-data.txt
+            - name: Install data preparation dependencies
+              run: python -m pip install -r tools/requirements-data.txt
             - name: Prepare input/output directories
-              run: python tools/setup_data.py --token ${{ secrets.OSF_DATA_TOKEN }} --private
+              env:
+                  OSF_DATA_TOKEN: ${{ secrets.OSF_DATA_TOKEN }}
+              run: |
+                  if [ -z "$OSF_DATA_TOKEN" ]; then
+                      echo "::error::OSF_DATA_TOKEN is required for the private integration dataset."
+                      exit 1
+                  fi
+                  python tools/setup_data.py --token "$OSF_DATA_TOKEN" --private
 
             - name: Test ingestion program
               run: |
