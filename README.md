@@ -48,7 +48,58 @@ This metric is designed to better reflect the physical ambiguity of blob boundar
 
 ## Getting started
 
-To test the ingestion program, run:
+Install the data preparation dependencies and download the checksum-verified
+public development data:
+
+```bash
+python -m pip install -r tools/requirements-data.txt
+python tools/setup_data.py
+```
+
+The public download contains 30 labeled training frames and four unlabeled
+development frames. It does not include scoring labels or the private test
+split. The default ingestion command below evaluates both `test` and
+`private_test`, so the full ingestion/scoring commands require organizer data.
+The public archive alone cannot reproduce the original private evaluation.
+
+### Checks without private data
+
+Run the public regression suite in an isolated Python environment:
+
+```bash
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements-checks.txt
+python -m pytest -q tests
+```
+
+Tests generate tiny synthetic HDF5 frames and XML annotations and invoke the
+actual ingestion and scoring command-line programs. A deterministic fixture
+submission checks training inputs and produces perfect, incorrect or empty
+predictions. Tests verify both evaluation splits, frame identifiers, prediction
+files, score behavior and timing metadata. Reference labels remain outside the
+ingestion input directory. Tests need no OSF account, dataset download or model
+weights download.
+
+Public CI runs these tests on pull requests and `main` updates, including inside
+the Docker image built from `tools/Dockerfile`. The image is built locally on the
+runner and is never published. The production example in `solution/` is unchanged;
+the fixture does not train or evaluate that detector. Synthetic scores validate
+pipeline behavior and are not detection benchmarks or private-test results.
+
+### Optional organizer integration check
+
+The separate **Optional private dataset integration** workflow is manual only
+and runs only on `main`. An authorized organizer can configure the repository's
+`OSF_DATA_TOKEN` secret, then select **Run workflow** in GitHub Actions. It retains
+the full private download and checksum verification, Docker build, example-model
+training, ingestion and scoring. Missing credentials fail explicitly.
+
+This optional check is not part of public CI and is not required to contribute.
+Private evaluation remains unverified without organizer access; synthetic tests
+do not substitute for validation on the challenge dataset. Do not upload private
+data, tokens or private labels to the repository or public workflow artifacts.
+
+With organizer data prepared, test the ingestion program:
 
 ```bash
 python ingestion_program/ingestion.py --data-dir dev_phase/input_data/ --output-dir ingestion_res/  --submission-dir solution/

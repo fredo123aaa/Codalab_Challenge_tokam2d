@@ -1,7 +1,8 @@
-# Test that the docker image builds correctly
-# and that running the ingestion and scoring programs works
-# Also use cache for the data and the docker image.
-name: Test Docker Image
+# Build the runtime and test ingestion/scoring using synthetic data only.
+name: Public integration checks
+
+permissions:
+    contents: read
 
 on:
     push:
@@ -15,6 +16,8 @@ concurrency:
 
 jobs:
     test:
+        name: Public integration smoke tests
+        timeout-minutes: 30
         runs-on: ubuntu-latest
         env:
             DOCKER_IMAGE_NAME: docker-codabench-test
@@ -44,6 +47,8 @@ jobs:
 
             - name: Checkout repository
               uses: actions/checkout@v3
+              with:
+                  persist-credentials: false
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v3
@@ -61,30 +66,9 @@ jobs:
                 # 'cache-to' saves the new layers after the build finishes
                 cache-to: type=gha,mode=max,scope=${{ env.DOCKER_IMAGE_NAME }}-${{ hashFiles('**/Dockerfile') }}-${{ hashFiles('**/requirements.txt') }}
 
-            - uses: actions/setup-python@main
-              with:
-                python-version: '3.12'
-                pip-install: -r requirements.txt
-                cache: 'pip' # caching pip dependencies
-            - name: Prepare input/output directories
-              run: python tools/setup_data.py --token ${{ secrets.OSF_DATA_TOKEN }} --private
-
-            - name: Test ingestion program
+            - name: Test ingestion and scoring with synthetic fixtures
               run: |
-                docker run --rm -u root \
-                    -v "./ingestion_program":"/app/ingestion_program" \
-                    -v "./dev_phase/input_data":/app/input_data \
-                    -v "./ingestion_res":/app/output \
-                    -v "./solution":/app/ingested_program \
-                    --name ingestion ${{ env.DOCKER_IMAGE_NAME }} \
-                        python /app/ingestion_program/ingestion.py
-
-            - name: Test scoring program
-              run: |
-                docker run --rm -u root \
-                    -v "./scoring_program":"/app/scoring_program" \
-                    -v "./dev_phase/reference_data":/app/input/ref \
-                    -v "./ingestion_res":/app/input/res \
-                    -v "./scoring_res":/app/output \
-                    --name scoring ${{ env.DOCKER_IMAGE_NAME }} \
-                        python /app/scoring_program/scoring.py
+                  docker run --rm -u root \
+                      -v "$PWD:/workspace:ro" -w /workspace \
+                      "${{ env.DOCKER_IMAGE_NAME }}" \
+                      bash -euc 'python -m pip install pytest; python -m pytest -q -p no:cacheprovider tests'
